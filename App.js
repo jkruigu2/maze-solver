@@ -76,6 +76,8 @@ export default function App() {
   const initLevel = () => {
     setIsActive(false); setSeconds(0); setMoves(0); setHasKey(false);
     const size = currentLevel.size;
+    
+    // MAZE GENERATION: Recursive Backtracker (Guarantees Valid Solvable Puzzles)
     let newGrid = Array.from({ length: size }, (_, y) => 
       Array.from({ length: size }, (_, x) => ({ x, y, visited: false, walls: [true, true, true, true] }))
     );
@@ -104,7 +106,6 @@ export default function App() {
       else break;
     }
 
-    // Progression: Add Key mechanic starting at Level 5 (index 4)
     if (levelIdx >= 4) {
       setKeyPos({ x: 0, y: size - 1 });
     } else {
@@ -125,35 +126,50 @@ export default function App() {
     let curY = playerPos.y;
     let newTrail = [...trail];
     let moved = false;
-    let collectedKeyDuringMove = false;
+    let collectedKey = false;
 
+    // Movement Loop
     while (true) {
       const cell = grid[curY][curX];
+      
+      // 1. STOP if hit a physical wall in the intended direction
       if ((dy === -1 && cell.walls[0]) || (dx === 1 && cell.walls[1]) || 
           (dy === 1 && cell.walls[2]) || (dx === -1 && cell.walls[3])) {
         if (moved) playSfx(thudSound);
         break;
       }
+
+      // 2. STOP if at an intersection/opening (unless it's the very first step)
+      if (moved) {
+        const canMoveLeftOrRight = (!cell.walls[3] || !cell.walls[1]);
+        const canMoveUpOrDown = (!cell.walls[0] || !cell.walls[2]);
+        
+        // If moving vertically, stop if a horizontal path opens up
+        if (dy !== 0 && canMoveLeftOrRight) break;
+        // If moving horizontally, stop if a vertical path opens up
+        if (dx !== 0 && canMoveUpOrDown) break;
+      }
+
       curX += dx; curY += dy;
       moved = true;
       newTrail.push(`${curX},${curY}`);
 
-      if (curX === keyPos.x && curY === keyPos.y && !hasKey) collectedKeyDuringMove = true;
+      if (curX === keyPos.x && curY === keyPos.y && !hasKey) collectedKey = true;
       if (curX === currentLevel.size - 1 && curY === currentLevel.size - 1) break;
     }
 
     if (moved) {
       playSfx(slideSound);
-      if (collectedKeyDuringMove) setHasKey(true);
+      if (collectedKey) setHasKey(true);
       
       const isAtExit = curX === currentLevel.size - 1 && curY === currentLevel.size - 1;
       
-      if (isAtExit && (hasKey || collectedKeyDuringMove)) {
+      if (isAtExit && (hasKey || collectedKey)) {
         playSfx(victorySound);
         setPlayerPos({ x: curX, y: curY });
         handleWin();
       } else {
-        if (isAtExit && !hasKey) playSfx(thudSound); // Locked!
+        if (isAtExit && !hasKey) playSfx(thudSound);
         setMoves(m => m + 1);
         setPlayerPos({ x: curX, y: curY });
         setTrail([...new Set(newTrail)]);
@@ -175,7 +191,6 @@ export default function App() {
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.container}>
         
-        {/* HEADER SECTION */}
         <View style={styles.topSection}>
           <TouchableOpacity onLongPress={() => setIsDevMenuVisible(true)} delayLongPress={2000}>
             <Text style={[styles.levelTitle, { color: getThemeColor() }]}>{currentLevel.title}</Text>
@@ -187,7 +202,6 @@ export default function App() {
           </View>
         </View>
 
-        {/* MAZE AREA */}
         <FlingGestureHandler direction={Directions.UP} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(0, -1)}>
           <FlingGestureHandler direction={Directions.DOWN} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(0, 1)}>
             <FlingGestureHandler direction={Directions.LEFT} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(-1, 0)}>
@@ -197,7 +211,6 @@ export default function App() {
                     <View key={y} style={styles.row}>
                       {row.map((cell, x) => {
                         const dist = Math.sqrt(Math.pow(playerPos.x - x, 2) + Math.pow(playerPos.y - y, 2));
-                        // Fog of War starts at Level 10 (index 9)
                         const isVisible = levelIdx < 9 || dist < 3.2 || trail.includes(`${x},${y}`);
                         
                         return (
@@ -231,7 +244,6 @@ export default function App() {
           </FlingGestureHandler>
         </FlingGestureHandler>
 
-        {/* CONTROLS */}
         <View style={styles.footer}>
           <View style={styles.toggleContainer}>
             <Text style={[styles.toggleText, { color: getThemeColor() }]}>SWIPE</Text>
@@ -251,7 +263,6 @@ export default function App() {
           )}
         </View>
 
-        {/* DEVELOPER BACKDOOR MODAL */}
         <Modal visible={isDevMenuVisible} transparent animationType="fade">
           <View style={styles.devOverlay}>
             <SafeAreaView style={{ flex: 1, padding: 20, alignItems: 'center' }}>
@@ -298,7 +309,6 @@ const styles = StyleSheet.create({
   dpad: { alignItems: 'center' },
   navBtn: { backgroundColor: '#FFF', width: 58, height: 58, borderRadius: 18, justifyContent: 'center', alignItems: 'center', margin: 3, elevation: 3 },
   navBtnText: { fontSize: 24, fontWeight: 'bold' },
-  // Dev Menu Styles
   devOverlay: { flex: 1, backgroundColor: 'rgba(255, 255, 255, 0.98)', justifyContent: 'center' },
   devTitle: { fontSize: 24, fontWeight: '900', color: '#2D3748', marginBottom: 20 },
   devGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, paddingHorizontal: 20 },
