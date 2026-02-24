@@ -1,0 +1,51 @@
+import { StyleSheet, Dimensions, Platform } from 'react-native';
+
+export const WINDOW_WIDTH = Dimensions.get('window').width;
+
+export const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F8F9FF',
+    paddingTop: Platform.OS === 'android' ? 40 : 10,
+  },
+  chip: {
+    position: 'absolute',
+    top: 50,
+    alignSelf: 'center',
+    backgroundColor: '#2D3748',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 25,
+    zIndex: 2000,
+    elevation: 10,
+  },
+  chipText: {
+    color: '#FFF',
+    fontWeight: '900',
+    fontSize: 14,
+  },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
+  topSection: { width: '100%', alignItems: 'center' },
+  levelTitle: { fontSize: 32, fontWeight: '900', letterSpacing: 1, marginBottom: 10 },
+  statRow: { flexDirection: 'row', gap: 10 },
+  statCard: { backgroundColor: '#FFF', padding: 10, borderRadius: 15, minWidth: 80, alignItems: 'center', elevation: 4 },
+  statLabel: { color: '#A0AEC0', fontSize: 10, fontWeight: 'bold' },
+  statValue: { color: '#2D3748', fontSize: 18, fontWeight: '900' },
+  maze: { backgroundColor: '#FFF', borderRadius: 10, borderWidth: 5, overflow: 'hidden' },
+  row: { flexDirection: 'row' },
+  cell: { justifyContent: 'center', alignItems: 'center', borderColor: '#E2E8F0' },
+  player: { backgroundColor: '#FF4757', elevation: 5 },
+  trailDot: { backgroundColor: 'rgba(0, 210, 211, 0.4)', borderRadius: 50 },
+  footer: { width: '100%', alignItems: 'center', paddingBottom: 10 },
+  toggleContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, backgroundColor: '#FFF', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 25 },
+  toggleText: { fontSize: 12, fontWeight: '900', marginRight: 10, color: '#718096' },
+  dpad: { alignItems: 'center' },
+  navBtn: { backgroundColor: '#FFF', width: 58, height: 58, borderRadius: 18, justifyContent: 'center', alignItems: 'center', margin: 3, elevation: 3 },
+  navBtnText: { fontSize: 24, fontWeight: 'bold' },
+  devOverlay: { flex: 1, backgroundColor: 'rgba(255, 255, 255, 0.98)', justifyContent: 'center' },
+  devTitle: { fontSize: 24, fontWeight: '900', color: '#2D3748', marginBottom: 20 },
+  devGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, paddingHorizontal: 20 },
+  devLevelBtn: { width: 50, height: 50, borderRadius: 12, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', borderWidth: 2 },
+  devLevelText: { fontSize: 16, fontWeight: 'bold', color: '#2D3748' },
+  closeDevBtn: { marginTop: 40, backgroundColor: '#2D3748', paddingVertical: 15, paddingHorizontal: 40, borderRadius: 25 },
+});
