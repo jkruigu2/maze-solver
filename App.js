@@ -14,7 +14,8 @@ export default function App() {
   const [levelIdx, setLevelIdx] = useState(0);
   const [grid, setGrid] = useState([]);
   const [playerPos, setPlayerPos] = useState({ x: 0, y: 0 });
-  
+  const [trail, setTrail] = useState([]); // NEW: Tracks visited coordinates
+
   const currentLevel = LEVELS[levelIdx];
   const cellSize = (WINDOW_WIDTH - 40) / currentLevel.size;
 
@@ -25,12 +26,10 @@ export default function App() {
   const initLevel = () => {
     const size = currentLevel.size;
     let newGrid = [];
-    
-    // Initialize cells
     for (let y = 0; y < size; y++) {
       let row = [];
       for (let x = 0; x < size; x++) {
-        row.push({ x, y, visited: false, walls: [true, true, true, true] }); // Top, Right, Bottom, Left
+        row.push({ x, y, visited: false, walls: [true, true, true, true] });
       }
       newGrid.push(row);
     }
@@ -39,7 +38,6 @@ export default function App() {
     const stack = [];
     let current = newGrid[0][0];
     current.visited = true;
-    
     const getNeighbors = (cell) => {
       const neighbors = [];
       const { x, y } = cell;
@@ -55,10 +53,8 @@ export default function App() {
       const neighbors = getNeighbors(current);
       if (neighbors.length > 0) {
         const next = neighbors[Math.floor(Math.random() * neighbors.length)];
-        // Remove walls between current and next
         current.walls[next.dir] = false;
         next.cell.walls[(next.dir + 2) % 4] = false;
-        
         stack.push(current);
         current = next.cell;
         current.visited = true;
@@ -71,30 +67,35 @@ export default function App() {
 
     setGrid(newGrid);
     setPlayerPos({ x: 0, y: 0 });
+    setTrail(["0,0"]); // Reset trail with starting position
   };
 
   const movePlayer = (dx, dy) => {
     const { x, y } = playerPos;
     const cell = grid[y][x];
     
-    // Check if wall exists in movement direction
-    if (dy === -1 && cell.walls[0]) return; // Up
-    if (dx === 1 && cell.walls[1]) return;  // Right
-    if (dy === 1 && cell.walls[2]) return;  // Down
-    if (dx === -1 && cell.walls[3]) return; // Left
+    if (dy === -1 && cell.walls[0]) return;
+    if (dx === 1 && cell.walls[1]) return;
+    if (dy === 1 && cell.walls[2]) return;
+    if (dx === -1 && cell.walls[3]) return;
 
     const newX = x + dx;
     const newY = y + dy;
+    const coordKey = `${newX},${newY}`;
 
     setPlayerPos({ x: newX, y: newY });
+    
+    // NEW: Add to trail if not already there
+    setTrail(prev => prev.includes(coordKey) ? prev : [...prev, coordKey]);
 
-    // Win condition: bottom-right corner
     if (newX === currentLevel.size - 1 && newY === currentLevel.size - 1) {
-      if (levelIdx < LEVELS.length - 1) {
-        Alert.alert("Level Complete!", "Next level unlocked.", [{ text: "Next", onPress: () => setLevelIdx(levelIdx + 1) }]);
-      } else {
-        Alert.alert("Congratulations!", "You beat all levels!");
-      }
+      setTimeout(() => {
+        if (levelIdx < LEVELS.length - 1) {
+          Alert.alert("Level Complete!", "Moving to next level...", [{ text: "Next", onPress: () => setLevelIdx(levelIdx + 1) }]);
+        } else {
+          Alert.alert("Victory!", "You've finished all levels.");
+        }
+      }, 100);
     }
   };
 
@@ -102,27 +103,38 @@ export default function App() {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.levelText}>{currentLevel.title}</Text>
-        <TouchableOpacity onPress={initLevel} style={styles.resetBtn}><Text style={{color: 'white'}}>🔄</Text></TouchableOpacity>
+        <TouchableOpacity onPress={initLevel} style={styles.resetBtn}><Text>🔄</Text></TouchableOpacity>
       </View>
 
       <View style={[styles.maze, { width: WINDOW_WIDTH - 40, height: WINDOW_WIDTH - 40 }]}>
         {grid.map((row, y) => (
           <View key={y} style={styles.row}>
-            {row.map((cell, x) => (
-              <View key={x} style={[
-                styles.cell,
-                { 
-                  width: cellSize, height: cellSize,
-                  borderTopWidth: cell.walls[0] ? 2 : 0,
-                  borderRightWidth: cell.walls[1] ? 2 : 0,
-                  borderBottomWidth: cell.walls[2] ? 2 : 0,
-                  borderLeftWidth: cell.walls[3] ? 2 : 0,
-                }
-              ]}>
-                {playerPos.x === x && playerPos.y === y && <View style={[styles.player, { width: cellSize * 0.6, height: cellSize * 0.6, borderRadius: cellSize }]} />}
-                {x === currentLevel.size - 1 && y === currentLevel.size - 1 && <Text style={{fontSize: cellSize * 0.5}}>🚩</Text>}
-              </View>
-            ))}
+            {row.map((cell, x) => {
+              const isPlayer = playerPos.x === x && playerPos.y === y;
+              const isGoal = x === currentLevel.size - 1 && y === currentLevel.size - 1;
+              const isTrail = trail.includes(`${x},${y}`);
+
+              return (
+                <View key={x} style={[
+                  styles.cell,
+                  { 
+                    width: cellSize, height: cellSize,
+                    borderTopWidth: cell.walls[0] ? 2 : 0,
+                    borderRightWidth: cell.walls[1] ? 2 : 0,
+                    borderBottomWidth: cell.walls[2] ? 2 : 0,
+                    borderLeftWidth: cell.walls[3] ? 2 : 0,
+                  }
+                ]}>
+                  {/* TRAIL RENDERING */}
+                  {isTrail && !isPlayer && !isGoal && (
+                    <View style={[styles.trailDot, { width: cellSize * 0.2, height: cellSize * 0.2 }]} />
+                  )}
+                  
+                  {isPlayer && <View style={[styles.player, { width: cellSize * 0.6, height: cellSize * 0.6, borderRadius: cellSize }]} />}
+                  {isGoal && <Text style={{fontSize: cellSize * 0.5}}>🚩</Text>}
+                </View>
+              );
+            })}
           </View>
         ))}
       </View>
@@ -140,22 +152,25 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#E6E6FA', alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
-  levelText: { fontSize: 22, fontWeight: '900', color: '#FFB6C1', marginRight: 20 },
-  maze: { backgroundColor: '#2D2D5A', borderColor: '#CCC', borderWidth: 4, overflow: 'hidden' },
+  container: { flex: 1, backgroundColor: '#EBE6FF', alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', width: WINDOW_WIDTH - 40, justifyContent: 'space-between', marginBottom: 20 },
+  levelText: { fontSize: 24, fontWeight: '900', color: '#FF99BB' },
+  maze: { backgroundColor: '#343464', borderColor: '#FFFFFF', borderWidth: 2, overflow: 'hidden' },
   row: { flexDirection: 'row' },
-  cell: { borderColor: '#8888AA', justifyContent: 'center', alignItems: 'center' },
+  cell: { borderColor: '#A0A0C0', justifyContent: 'center', alignItems: 'center' },
   player: { 
     backgroundColor: '#FFD700', 
     shadowColor: "#FFD700",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 10,
-    elevation: 10 
+    shadowRadius: 8,
+    shadowOpacity: 0.8,
+    elevation: 8 
+  },
+  trailDot: {
+    backgroundColor: 'rgba(255, 215, 0, 0.3)', // Faint gold trail
+    borderRadius: 50,
   },
   controls: { marginTop: 40 },
-  btn: { backgroundColor: '#FFF', padding: 15, margin: 5, borderRadius: 12, width: 80, alignItems: 'center', elevation: 3 },
-  btnText: { fontWeight: 'bold', color: '#2D2D5A' },
-  resetBtn: { padding: 10, backgroundColor: '#FFB6C1', borderRadius: 50 }
+  btn: { backgroundColor: '#FFF', padding: 18, margin: 5, borderRadius: 15, width: 85, alignItems: 'center', elevation: 2 },
+  btnText: { fontWeight: 'bold', color: '#343464' },
+  resetBtn: { width: 45, height: 45, backgroundColor: '#FF99BB', borderRadius: 25, justifyContent: 'center', alignItems: 'center' }
 });
