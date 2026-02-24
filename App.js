@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, View, TouchableOpacity, Text, Dimensions, Alert, Switch } from 'react-native';
+import { StyleSheet, View, TouchableOpacity, Text, Dimensions, Alert, Switch, SafeAreaView } from 'react-native';
 import { GestureHandlerRootView, FlingGestureHandler, Directions, State } from 'react-native-gesture-handler';
+import { Audio } from 'expo-av';
 
 const WINDOW_WIDTH = Dimensions.get('window').width;
 const LEVELS = [
-  { id: 1, size: 6, title: 'CLASSIC-1' },
-  { id: 2, size: 8, title: 'CLASSIC-2' },
-  { id: 3, size: 10, title: 'CLASSIC-3' },
-  { id: 4, size: 12, title: 'CLASSIC-4' },
+  { id: 1, size: 6, title: 'NOVICE' },
+  { id: 2, size: 8, title: 'AMATEUR' },
+  { id: 3, size: 10, title: 'EXPERT' },
+  { id: 4, size: 12, title: 'MASTER' },
+  { id: 5, size: 15, title: 'LEGEND' },
 ];
 
 export default function App() {
@@ -20,11 +22,12 @@ export default function App() {
   const [seconds, setSeconds] = useState(0);
   const [isActive, setIsActive] = useState(false);
   const [bestTimes, setBestTimes] = useState({});
+
   const timerRef = useRef(null);
-
   const currentLevel = LEVELS[levelIdx];
-  const cellSize = (WINDOW_WIDTH - 40) / currentLevel.size;
+  const cellSize = (WINDOW_WIDTH - 50) / currentLevel.size;
 
+  // Load level and timer
   useEffect(() => { initLevel(); }, [levelIdx]);
 
   useEffect(() => {
@@ -46,6 +49,7 @@ export default function App() {
     const stack = [];
     let current = newGrid[0][0];
     current.visited = true;
+
     const getNeighbors = (c) => {
       const neighbors = [];
       if (c.y > 0 && !newGrid[c.y - 1][c.x].visited) neighbors.push({ cell: newGrid[c.y - 1][c.x], dir: 0 });
@@ -68,7 +72,6 @@ export default function App() {
     setGrid(newGrid); setPlayerPos({ x: 0, y: 0 }); setTrail(["0,0"]); setIsActive(true);
   };
 
-  // AUTOMATIC SLIDE LOGIC
   const movePlayer = (dx, dy) => {
     let curX = playerPos.x;
     let curY = playerPos.y;
@@ -77,18 +80,13 @@ export default function App() {
 
     while (true) {
       const cell = grid[curY][curX];
-      // Check wall in direction
-      if (dy === -1 && cell.walls[0]) break;
-      if (dx === 1 && cell.walls[1]) break;
-      if (dy === 1 && cell.walls[2]) break;
-      if (dx === -1 && cell.walls[3]) break;
+      if ((dy === -1 && cell.walls[0]) || (dx === 1 && cell.walls[1]) || 
+          (dy === 1 && cell.walls[2]) || (dx === -1 && cell.walls[3])) break;
 
       curX += dx;
       curY += dy;
       moved = true;
       newTrail.push(`${curX},${curY}`);
-
-      // Stop if reached goal mid-slide
       if (curX === currentLevel.size - 1 && curY === currentLevel.size - 1) break;
     }
 
@@ -96,14 +94,19 @@ export default function App() {
       setMoves(m => m + 1);
       setPlayerPos({ x: curX, y: curY });
       setTrail([...new Set(newTrail)]);
-
       if (curX === currentLevel.size - 1 && curY === currentLevel.size - 1) {
-        setIsActive(false);
-        const isNewBest = !bestTimes[levelIdx] || seconds < bestTimes[levelIdx];
-        if (isNewBest) setBestTimes(prev => ({...prev, [levelIdx]: seconds}));
-        Alert.alert("Goal!", `Time: ${seconds}s`, [{ text: "Next", onPress: () => setLevelIdx((levelIdx + 1) % LEVELS.length) }]);
+        handleWin();
       }
     }
+  };
+
+  const handleWin = () => {
+    setIsActive(false);
+    const isNewBest = !bestTimes[levelIdx] || seconds < bestTimes[levelIdx];
+    if (isNewBest) setBestTimes(prev => ({...prev, [levelIdx]: seconds}));
+    Alert.alert("VICTORY", `Time: ${seconds}s | Moves: ${moves + 1}`, [
+      { text: "Next Level", onPress: () => setLevelIdx((levelIdx + 1) % LEVELS.length) }
+    ]);
   };
 
   const NavBtn = ({ icon, onPress, style }) => (
@@ -113,83 +116,86 @@ export default function App() {
   );
 
   return (
-    <GestureHandlerRootView style={styles.container}>
-      <View style={styles.topStats}>
-        <View style={styles.statLine} />
-        <Text style={styles.levelTitle}>{currentLevel.title}</Text>
-        <View style={styles.statRow}>
-          <Text style={styles.statItem}>⏱ {seconds}s</Text>
-          <Text style={styles.statItem}>Steps: {moves}</Text>
-          <Text style={styles.statItem}>🏆 {bestTimes[levelIdx] || '--'}s</Text>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.topSection}>
+          <Text style={styles.levelTitle}>{currentLevel.title}</Text>
+          <View style={styles.statRow}>
+            <View style={styles.statCard}><Text style={styles.statLabel}>TIME</Text><Text style={styles.statValue}>{seconds}s</Text></View>
+            <View style={styles.statCard}><Text style={styles.statLabel}>STEPS</Text><Text style={styles.statValue}>{moves}</Text></View>
+            <View style={styles.statCard}><Text style={styles.statLabel}>BEST</Text><Text style={styles.statValue}>{bestTimes[levelIdx] || '--'}s</Text></View>
+          </View>
         </View>
-      </View>
 
-      <FlingGestureHandler direction={Directions.UP} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(0, -1)}>
-        <FlingGestureHandler direction={Directions.DOWN} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(0, 1)}>
-          <FlingGestureHandler direction={Directions.LEFT} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(-1, 0)}>
-            <FlingGestureHandler direction={Directions.RIGHT} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(1, 0)}>
-              <View style={[styles.maze, { width: WINDOW_WIDTH - 40, height: WINDOW_WIDTH - 40 }]}>
-                {grid.map((row, y) => (
-                  <View key={y} style={styles.row}>
-                    {row.map((cell, x) => (
-                      <View key={x} style={[styles.cell, { 
-                        width: cellSize, height: cellSize,
-                        borderTopWidth: cell.walls[0] ? 2 : 0, borderRightWidth: cell.walls[1] ? 2 : 0,
-                        borderBottomWidth: cell.walls[2] ? 2 : 0, borderLeftWidth: cell.walls[3] ? 2 : 0,
-                      }]}>
-                        {trail.includes(`${x},${y}`) && !(playerPos.x === x && playerPos.y === y) && (
-                          <View style={[styles.trailDot, { width: cellSize * 0.25, height: cellSize * 0.25 }]} />
-                        )}
-                        {playerPos.x === x && playerPos.y === y && <View style={[styles.player, { width: cellSize * 0.6, height: cellSize * 0.6, borderRadius: cellSize }]} />}
-                        {x === currentLevel.size - 1 && y === currentLevel.size - 1 && <Text style={{fontSize: cellSize * 0.6}}>🚩</Text>}
-                      </View>
-                    ))}
-                  </View>
-                ))}
-              </View>
+        <FlingGestureHandler direction={Directions.UP} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(0, -1)}>
+          <FlingGestureHandler direction={Directions.DOWN} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(0, 1)}>
+            <FlingGestureHandler direction={Directions.LEFT} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(-1, 0)}>
+              <FlingGestureHandler direction={Directions.RIGHT} onHandlerStateChange={e => e.nativeEvent.state === State.ACTIVE && isGestureEnabled && movePlayer(1, 0)}>
+                <View style={[styles.maze, { width: WINDOW_WIDTH - 40, height: WINDOW_WIDTH - 40 }]}>
+                  {grid.map((row, y) => (
+                    <View key={y} style={styles.row}>
+                      {row.map((cell, x) => (
+                        <View key={x} style={[styles.cell, { 
+                          width: cellSize, height: cellSize,
+                          borderTopWidth: cell.walls[0] ? 2 : 0, borderRightWidth: cell.walls[1] ? 2 : 0,
+                          borderBottomWidth: cell.walls[2] ? 2 : 0, borderLeftWidth: cell.walls[3] ? 2 : 0,
+                        }]}>
+                          {trail.includes(`${x},${y}`) && !(playerPos.x === x && playerPos.y === y) && (
+                            <View style={[styles.trailDot, { width: cellSize * 0.25, height: cellSize * 0.25 }]} />
+                          )}
+                          {playerPos.x === x && playerPos.y === y && <View style={[styles.player, { width: cellSize * 0.6, height: cellSize * 0.6, borderRadius: cellSize }]} />}
+                          {x === currentLevel.size - 1 && y === currentLevel.size - 1 && <Text style={{fontSize: cellSize * 0.6}}>🚩</Text>}
+                        </View>
+                      ))}
+                    </View>
+                  ))}
+                </View>
+              </FlingGestureHandler>
             </FlingGestureHandler>
           </FlingGestureHandler>
         </FlingGestureHandler>
-      </FlingGestureHandler>
 
-      <View style={styles.footer}>
-        <View style={styles.modeToggle}>
-          <Text style={styles.modeText}>{isGestureEnabled ? "SWIPE MODE" : "BUTTON MODE"}</Text>
-          <Switch value={isGestureEnabled} onValueChange={setIsGestureEnabled} thumbColor="#FFF" trackColor={{ false: "#CCC", true: "#FF6B6B" }} />
-        </View>
-
-        {!isGestureEnabled && (
-          <View style={styles.dpad}>
-            <NavBtn icon="▲" onPress={() => movePlayer(0, -1)} />
-            <View style={styles.row}>
-              <NavBtn icon="◀" onPress={() => movePlayer(-1, 0)} />
-              <NavBtn icon="●" onPress={initLevel} style={styles.resetInnerBtn} />
-              <NavBtn icon="▶" onPress={() => movePlayer(1, 0)} />
-            </View>
-            <NavBtn icon="▼" onPress={() => movePlayer(0, 1)} />
+        <View style={styles.footer}>
+          <View style={styles.toggleContainer}>
+            <Text style={styles.toggleText}>SWIPE</Text>
+            <Switch value={isGestureEnabled} onValueChange={setIsGestureEnabled} trackColor={{ false: "#333", true: "#FFD700" }} thumbColor="#FFF" />
           </View>
-        )}
-      </View>
+
+          {!isGestureEnabled && (
+            <View style={styles.dpad}>
+              <NavBtn icon="▲" onPress={() => movePlayer(0, -1)} />
+              <View style={styles.row}>
+                <NavBtn icon="◀" onPress={() => movePlayer(-1, 0)} />
+                <NavBtn icon="↻" onPress={initLevel} style={styles.resetBtn} />
+                <NavBtn icon="▶" onPress={() => movePlayer(1, 0)} />
+              </View>
+              <NavBtn icon="▼" onPress={() => movePlayer(0, 1)} />
+            </View>
+          )}
+        </View>
+      </SafeAreaView>
     </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FE', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 50 },
-  topStats: { alignItems: 'center', width: '100%' },
-  levelTitle: { fontSize: 32, fontWeight: '900', color: '#1A1A2E', marginBottom: 5 },
-  statRow: { flexDirection: 'row', gap: 20 },
-  statItem: { fontSize: 14, fontWeight: '600', color: '#666' },
-  maze: { backgroundColor: '#1A1A2E', borderRadius: 12, borderWidth: 4, borderColor: '#1A1A2E', elevation: 20, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 15 },
+  container: { flex: 1, backgroundColor: '#0F0F1E', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 20 },
+  topSection: { width: '100%', alignItems: 'center', paddingTop: 20 },
+  levelTitle: { fontSize: 28, fontWeight: '900', color: '#FFF', letterSpacing: 2, marginBottom: 15 },
+  statRow: { flexDirection: 'row', gap: 15 },
+  statCard: { backgroundColor: '#1A1A2E', padding: 10, borderRadius: 12, minWidth: 80, alignItems: 'center', borderWidth: 1, borderColor: '#333' },
+  statLabel: { color: '#888', fontSize: 10, fontWeight: 'bold' },
+  statValue: { color: '#FFD700', fontSize: 18, fontWeight: '900' },
+  maze: { backgroundColor: '#1A1A2E', borderRadius: 8, borderWidth: 4, borderColor: '#333', overflow: 'hidden' },
   row: { flexDirection: 'row' },
-  cell: { borderColor: '#3E3E5E', justifyContent: 'center', alignItems: 'center' },
-  player: { backgroundColor: '#FFD700', elevation: 10, shadowColor: '#FFD700', shadowRadius: 10, shadowOpacity: 0.8 },
-  trailDot: { backgroundColor: 'rgba(255, 215, 0, 0.3)', borderRadius: 50 },
-  footer: { width: '100%', alignItems: 'center' },
-  modeToggle: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, backgroundColor: '#FFF', padding: 8, borderRadius: 30, elevation: 2 },
-  modeText: { fontSize: 10, fontWeight: '800', marginHorizontal: 10, color: '#333' },
+  cell: { borderColor: '#2E2E4E', justifyContent: 'center', alignItems: 'center' },
+  player: { backgroundColor: '#FFD700', shadowColor: '#FFD700', shadowRadius: 10, shadowOpacity: 0.8, elevation: 10 },
+  trailDot: { backgroundColor: 'rgba(255, 215, 0, 0.2)', borderRadius: 50 },
+  footer: { width: '100%', alignItems: 'center', paddingBottom: 20 },
+  toggleContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, backgroundColor: '#1A1A2E', paddingHorizontal: 15, paddingVertical: 5, borderRadius: 20 },
+  toggleText: { color: '#FFF', fontSize: 12, fontWeight: 'bold', marginRight: 10 },
   dpad: { alignItems: 'center' },
-  navBtn: { backgroundColor: '#1A1A2E', width: 65, height: 65, borderRadius: 20, justifyContent: 'center', alignItems: 'center', margin: 5, elevation: 8, shadowColor: '#000', shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.2 },
-  resetInnerBtn: { backgroundColor: '#FF6B6B' },
-  navBtnText: { color: '#FFF', fontSize: 24, fontWeight: 'bold' }
+  navBtn: { backgroundColor: '#1A1A2E', width: 60, height: 60, borderRadius: 15, justifyContent: 'center', alignItems: 'center', margin: 4, borderWidth: 1, borderColor: '#333', elevation: 5 },
+  resetBtn: { backgroundColor: '#FF4757', borderColor: '#FF4757' },
+  navBtnText: { color: '#FFF', fontSize: 24 }
 });
